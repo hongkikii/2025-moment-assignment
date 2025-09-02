@@ -32,6 +32,7 @@ import moment.reward.domain.Reason;
 import moment.user.application.UserQueryService;
 import moment.user.domain.ProviderType;
 import moment.user.domain.User;
+import moment.userInterest.applicatioin.UserInterestService;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
 import org.junit.jupiter.api.Test;
@@ -70,6 +71,9 @@ class momentServiceTest {
 
     @Mock
     private RewardService rewardService;
+
+    @Mock
+    private UserInterestService userInterestService;
 
     @Test
     void 기본_모멘트_생성에_성공한다() {

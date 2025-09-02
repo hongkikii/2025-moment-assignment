@@ -37,4 +37,6 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     List<Comment> findAllByMomentIn(List<Moment> moments);
 
     boolean existsByMomentAndCommenter(Moment moment, User commenter);
+
+    List<Comment> findByCommenterAndCreatedAtAfter(User user, LocalDateTime startOfDay);
 }

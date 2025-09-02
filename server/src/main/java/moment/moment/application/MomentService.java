@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Arrays;
 import java.util.Random;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import moment.moment.domain.Moment;
 import moment.moment.domain.WriteType;
 import moment.moment.dto.request.MomentCreateRequest;
 import moment.moment.dto.response.CommentableMomentResponse;
+import moment.moment.dto.response.CommentableMomentsResponse;
 import moment.moment.dto.response.MomentCreateResponse;
 import moment.moment.dto.response.MomentCreationStatusResponse;
 import moment.moment.dto.response.MyMomentPageResponse;
@@ -29,6 +31,9 @@ import moment.reward.application.RewardService;
 import moment.reward.domain.Reason;
 import moment.user.application.UserQueryService;
 import moment.user.domain.User;
+import moment.userInterest.applicatioin.UserInterestService;
+import moment.userInterest.domain.UserInterest;
+import moment.userInterest.infrastructure.UserInterestRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +52,8 @@ public class MomentService {
     private final EchoRepository echoRepository;
     private final UserQueryService userQueryService;
     private final RewardService rewardService;
+    private final UserInterestService userInterestService;
+    private final UserInterestRepository userInterestRepository;
 
     private final BasicMomentCreatePolicy basicMomentCreatePolicy;
     private final ExtraMomentCreatePolicy extraMomentCreatePolicy;
@@ -63,6 +70,8 @@ public class MomentService {
         Moment momentWithoutId = new Moment(request.content(), momenter, WriteType.BASIC);
         Moment savedMoment = momentRepository.save(momentWithoutId);
 
+        userInterestService.saveKeywords(savedMoment);
+
         rewardService.rewardForMoment(momenter, Reason.MOMENT_CREATION, savedMoment.getId());
 
         return MomentCreateResponse.of(savedMoment);
@@ -78,6 +87,8 @@ public class MomentService {
 
         Moment momentWithoutId = new Moment(request.content(), momenter, WriteType.EXTRA);
         Moment savedMoment = momentRepository.save(momentWithoutId);
+
+        userInterestService.saveKeywords(savedMoment);
 
         rewardService.useReward(momenter, Reason.MOMENT_ADDITIONAL_USE, savedMoment.getId());
 
@@ -196,5 +207,45 @@ public class MomentService {
         Moment moment = commentableMoments.get(new Random().nextInt(commentableMoments.size()));
 
         return CommentableMomentResponse.from(moment);
+    }
+
+    public CommentableMomentsResponse getCommentableMoments(Long id) {
+        User user = userQueryService.getUserById(id);
+        LocalDateTime threeDaysAgo = LocalDateTime.now().minusDays(3);
+
+        List<UserInterest> userInterests = userInterestRepository.findByUser(user);
+
+        if (!userInterests.isEmpty()) {
+            Map<String, Double> KeywordScoreInfo = userInterests.stream()
+                    .collect(Collectors.toMap(UserInterest::getKeyword, UserInterest::getScore));
+
+            String keywordRegex = userInterests.stream()
+                    .map(UserInterest::getKeyword)
+                    .collect(Collectors.joining("|"));
+
+            List<Moment> momentsByInterests = momentRepository.findCommentableMomentsByInterests(
+                    user.getId(), threeDaysAgo, keywordRegex);
+
+            if(!momentsByInterests.isEmpty()) {
+                momentsByInterests.sort((m1, m2) -> {
+                    double score1 = getHighestKeywordScore(m1, KeywordScoreInfo);
+                    double score2 = getHighestKeywordScore(m2, KeywordScoreInfo);
+                    return Double.compare(score2, score1);
+                });
+            }
+
+            return CommentableMomentsResponse.from(momentsByInterests);
+        }
+        return CommentableMomentsResponse.from(Collections.emptyList());
+    }
+
+    private double getHighestKeywordScore(Moment moment, Map<String, Double> keywordScoreMap) {
+        if (moment.getKeywords() == null || moment.getKeywords().isEmpty()) {
+            return 0.0;
+        }
+        return Arrays.stream(moment.getKeywords().split(","))
+                .mapToDouble(keyword -> keywordScoreMap.getOrDefault(keyword.trim(), 0.0))
+                .max()
+                .orElse(0.0);
     }
 }

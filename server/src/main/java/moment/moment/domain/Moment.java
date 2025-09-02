@@ -49,6 +49,9 @@ public class Moment extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private WriteType writeType;
 
+    @Column
+    private String keywords;
+
     private LocalDateTime deletedAt;
 
     public Moment(String content, User momenter, WriteType writeType) {
@@ -97,5 +100,9 @@ public class Moment extends BaseEntity {
 
     public Long getMomenterId() {
         return momenter.getId();
+    }
+
+    public void setKeywords(String keywords) {
+        this.keywords = keywords;
     }
 }
