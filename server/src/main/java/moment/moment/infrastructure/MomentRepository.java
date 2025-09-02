@@ -51,4 +51,23 @@ public interface MomentRepository extends JpaRepository<Moment, Long> {
     """)
     List<Moment> findCommentableMoments(@Param("user") User user,
                                         @Param("someDaysAgo") LocalDateTime someDaysAgo);
+
+    @Query(value = """
+    SELECT * FROM moments m
+    WHERE m.momenter_id <> :userId
+      AND m.deleted_at IS NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM comments c
+          WHERE c.moment_id = m.id
+            AND c.commenter_id = :userId
+      )
+      AND m.created_at >= :someDaysAgo
+      AND m.keywords IS NOT NULL
+      AND REGEXP_LIKE(m.keywords, :keywordRegex)
+    """, nativeQuery = true)
+    List<Moment> findCommentableMomentsByInterests(@Param("userId") Long userId,
+                                                   @Param("someDaysAgo") LocalDateTime someDaysAgo,
+                                                   @Param("keywordRegex") String keywordRegex);
+
+    List<Moment> findByMomenterAndCreatedAtAfter(User user, LocalDateTime startOfDay);
 }
